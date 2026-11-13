@@ -6,6 +6,8 @@ QueueHandle_t frame_free_queue;
 QueueHandle_t frame_ready_queue;
 gfx_fb_t frame_buf[FRAME_BUF_COUNT];
 QueueHandle_t imu_mailbox;
+QueueHandle_t btn_isr_queue;
+QueueHandle_t ui_event_queue;
 
 void app_ipc_init(void)
 {
@@ -34,4 +36,11 @@ void app_ipc_init(void)
     // RTOS[mailbox]: depth 1; writer overwrites, reader peeks, so the reader always sees the newest angle
     imu_mailbox = xQueueCreate(1, sizeof(imu_sample_t));
     configASSERT(imu_mailbox);
+
+    // RTOS[queue]: ISR-side FIFO; the ISR only enqueues, debouncing happens later in button_task
+    btn_isr_queue = xQueueCreate(BTN_ISR_QUEUE_LEN, sizeof(btn_id_t));
+    configASSERT(btn_isr_queue);
+    // RTOS[queue]: FIFO of accepted presses, so none are lost if game_task is mid-tick
+    ui_event_queue = xQueueCreate(UI_EVENT_QUEUE_LEN, sizeof(btn_event_t));
+    configASSERT(ui_event_queue);
 }

@@ -5,6 +5,7 @@
 #include "app_config.h"
 #include "app_ipc.h"
 #include "bsp_i2c.h"
+#include "buttons.h"
 #include "display_task.h"
 #include "driver/gpio.h"
 #include "esp_err.h"
@@ -17,7 +18,19 @@ static const char *TAG = "main";
 
 #if APP_DISPLAY_TEST_PATTERN
 // M1 bring-up only: stands in for game_task as the frame producer until M5.
-static void draw_test_frame(gfx_fb_t *fb, unsigned frame)
+// M3: count accepted presses (stand-in reader of ui_event_queue until game_task exists).
+static void drain_buttons(unsigned presses[BTN_COUNT])
+{
+    btn_event_t ev;
+    // RTOS[queue]: non-blocking drain, the same pattern game_task will use each tick
+    while (xQueueReceive(ui_event_queue, &ev, 0) == pdTRUE) {
+        if (ev.id < BTN_COUNT) {
+            presses[ev.id]++;
+        }
+    }
+}
+
+static void draw_test_frame(gfx_fb_t *fb, unsigned frame, const unsigned presses[BTN_COUNT])
 {
     char line[24];
     gfx_clear(fb);
@@ -30,7 +43,8 @@ static void draw_test_frame(gfx_fb_t *fb, unsigned frame)
     const char *title = "PONG";
     gfx_text(fb, (OLED_WIDTH - gfx_text_width(title, 2)) / 2, 4, title, 2);
     gfx_text(fb, 4, 22, "TiltPong " APP_VERSION, 1);
-    gfx_text(fb, 4, 32, "0123456789 !?<>", 1);
+    snprintf(line, sizeof(line), "BTN A:%u B:%u", presses[BTN_A], presses[BTN_B]);
+    gfx_text(fb, 4, 32, line, 1);
     snprintf(line, sizeof(line), "frame %u", frame);
     gfx_text(fb, 4, 42, line, 1);
 
@@ -61,16 +75,18 @@ static void run_test_pattern(void)
     }
 
     unsigned dropped = 0;
+    unsigned presses[BTN_COUNT] = {0};
     TickType_t wake = xTaskGetTickCount();
 #if TEST_PATTERN_FRAMES == 0
     for (unsigned f = 0;; f++) {   // run until reset
 #else
     for (unsigned f = 0; f < TEST_PATTERN_FRAMES; f++) {
 #endif
+        drain_buttons(presses);
         uint8_t idx;
         // RTOS[buffer-pool]: grab a free buffer without waiting; none free -> drop this frame
         if (xQueueReceive(frame_free_queue, &idx, 0) == pdTRUE) {
-            draw_test_frame(&frame_buf[idx], f);
+            draw_test_frame(&frame_buf[idx], f, presses);
             // RTOS[buffer-pool]: pass ownership to display_task; room is guaranteed (depth = pool size)
             xQueueSend(frame_ready_queue, &idx, 0);
         } else {
@@ -96,6 +112,7 @@ void app_main(void)
 
     display_task_start();
     imu_task_start();
+    buttons_start();
 
 #if APP_DISPLAY_TEST_PATTERN
     run_test_pattern();

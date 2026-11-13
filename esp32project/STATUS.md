@@ -4,7 +4,7 @@
 | M0 | Skeleton + I2C scan | done | PASS | Builds with 0 warnings. Boots on COM11. Scan finds 0x3C (OLED) and 0x68 (MPU-6050). Native env reports "nothing to build" until M4 adds tests. |
 | M1 | SSD1306 + gfx + display_task + buffer pool | done | PASS | Builds with 0 warnings. 100 frames, 0 dropped, no I2C errors. Human confirmed the OLED shows the border, text and animation. |
 | M2 | MPU-6050 + imu_task (INT notify) | done | PASS | Builds with 0 warnings. INT is not wired, so `CONFIG_IMU_USE_INT=0` polls with vTaskDelayUntil at 100 Hz (log: `rate=100 Hz`). The still angle is steady at about 59.5°, which the M5 neutral capture handles. Human confirmed the bar follows the tilt. Axis X, no invert. |
-| M3 | Buttons + button_task | todo | — | |
+| M3 | Buttons + button_task | done | PASS | Builds with 0 warnings and boots with no stray presses. The log shows independent `press A` / `press B` events, never simultaneous; the closest accepted presses are 264 ms apart, so there are no bounce duplicates. The OLED count matched the log. |
 | M4 | game.c + native Unity tests | todo | — | |
 | M5 | game_task state machine + render + timers | todo | — | |
 | M6 | storage_task + NVS | todo | — | |
@@ -25,6 +25,8 @@
 - M2: `APP_DEBUG_IMU=1` for verification. Besides `angle=%.1f` (max 5/s) it logs `rate=%u Hz` once per second. Switch it off in M7.
 - M2: the test pattern in `app_main` now shows the live angle and a tilt bar, and runs 60 s.
 
+- M3: the test pattern drains `ui_event_queue` and shows `BTN A:n B:n`, standing in for game_task until M5.
+
 ## Spec questions  (open items for the Architect)
 1. ~~**(M0) Project root location.** Architecture §3 puts `platformio.ini`, `CMakeLists.txt`, `src/`, `tools/` at the repo root, but the existing PlatformIO project lives in `esp32project/` (env `rymcu-esp32-s3-devkitc-1`, pinned `espressif32@7.0.1`). Proposal: treat `esp32project/` as the project root and keep the doc files at the repo root. The env would be renamed to `esp32s3` and the platform pin kept.~~ **Approved 2026-11-13.**
 2. ~~**(M0) Flash size.** README says flash size must be set to 8 MB via menuconfig. That setting lives in `sdkconfig.rymcu-esp32-s3-devkitc-1`. After the rename, a fresh `sdkconfig.esp32s3` would default to 2 MB. Proposal: add `CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y` to `sdkconfig.defaults` (beyond the 4 lines listed in §3). The old sdkconfig file is left untouched because I didn't create it.~~ **Approved 2026-11-13.**
@@ -37,3 +39,4 @@
 - 2026-11-13, M1, PASS: human confirmed the visual check (border, PONG title, text, frame counter, sliding bar).
 - 2026-11-13, M2, partial: whoami=0x68 and readings work, but `rate=20 Hz` with `no data-ready interrupt` means INT on GPIO 6 never fires. The resting angle drifts from 67° to 73°.
 - 2026-11-13, M2, PASS: after switching to polling, `rate=100 Hz` and the still angle holds at 59.5° without drift. Tilting gives smooth swings of about ±50°. Human confirmed the OLED bar follows the tilt. IMU_TILT_AXIS=X and IMU_TILT_INVERT=0 are unchanged.
+- 2026-11-13, M3, PASS: rapid presses on both buttons. The OLED showed `BTN A:19 B:19` and matched the log, which has 1 line per accepted press, A and B never together, and a minimum gap of 264 ms (above the 200 ms lockout). The human confirmed the buttons are independent and accepted M3. The exact-count recount (3×A, 2×B, B held) was offered but not done.

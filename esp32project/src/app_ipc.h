@@ -23,6 +23,13 @@ typedef struct {
     uint32_t t_ms;
 } imu_sample_t;
 
+typedef enum { BTN_A = 0, BTN_B = 1 } btn_id_t;
+#define BTN_COUNT 2
+
+typedef struct {
+    btn_id_t id;
+} btn_event_t;
+
 extern SemaphoreHandle_t i2c_mutex;
 extern EventGroupHandle_t sys_events;
 
@@ -33,6 +40,8 @@ extern QueueHandle_t frame_ready_queue;   // game side -> display_task (rendered
 extern gfx_fb_t frame_buf[FRAME_BUF_COUNT];
 
 extern QueueHandle_t imu_mailbox;         // imu_task -> game side, depth 1, always the newest sample
+extern QueueHandle_t btn_isr_queue;       // GPIO ISR -> button_task, btn_id_t (raw, undebounced edges)
+extern QueueHandle_t ui_event_queue;      // button_task -> game side, btn_event_t (accepted presses)
 
 // Create every RTOS object. Called once from app_main before any task starts.
 void app_ipc_init(void);

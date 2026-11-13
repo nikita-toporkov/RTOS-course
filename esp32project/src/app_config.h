@@ -61,3 +61,13 @@
 #define IMU_TILT_AXIS    IMU_AXIS_X
 #define IMU_TILT_INVERT  0
 #define TILT_MAX_DEG     25.0f        // ±range mapped to paddle top..bottom (Architecture.md §6.3)
+
+// ---- Buttons + button_task (Architecture.md §2, §4.3) ----
+#define BTN_A_GPIO          4      // left soft key, to GND, active LOW
+#define BTN_B_GPIO          5      // right soft key, to GND, active LOW
+#define BTN_DEBOUNCE_MS     20     // wait after the edge, then re-read the level
+#define BTN_LOCKOUT_MS      200    // min time between two accepted presses of the same button
+#define BTN_ISR_QUEUE_LEN   8
+#define UI_EVENT_QUEUE_LEN  8
+#define BUTTON_TASK_PRIO    5
+#define BUTTON_TASK_STACK   2048
