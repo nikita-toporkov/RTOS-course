@@ -5,7 +5,7 @@
 | M1 | SSD1306 + gfx + display_task + buffer pool | done | PASS | Builds with 0 warnings. 100 frames, 0 dropped, no I2C errors. Human confirmed the OLED shows the border, text and animation. |
 | M2 | MPU-6050 + imu_task (INT notify) | done | PASS | Builds with 0 warnings. INT is not wired, so `CONFIG_IMU_USE_INT=0` polls with vTaskDelayUntil at 100 Hz (log: `rate=100 Hz`). The still angle is steady at about 59.5°, which the M5 neutral capture handles. Human confirmed the bar follows the tilt. Axis X, no invert. |
 | M3 | Buttons + button_task | done | PASS | Builds with 0 warnings and boots with no stray presses. The log shows independent `press A` / `press B` events, never simultaneous; the closest accepted presses are 264 ms apart, so there are no bounce duplicates. The OLED count matched the log. |
-| M4 | game.c + native Unity tests | todo | — | |
+| M4 | game.c + native Unity tests | done | n/a | `pio test -e native`: 17/17 pass, covering wall bounces, paddle hit (score, speed, angle, no double hit), miss, speed cap, paddle clamp and smoothing, plus a 20 000-tick auto-play invariant. `game.c` is in the firmware SRCS and builds with 0 warnings; nothing calls it until M5. No hardware check, because the logic is host-tested. |
 | M5 | game_task state machine + render + timers | todo | — | |
 | M6 | storage_task + NVS | todo | — | |
 | M7 | Polish + APP_DEBUG_STATS | todo | — | |
@@ -26,6 +26,15 @@
 - M2: the test pattern in `app_main` now shows the live angle and a tilt bar, and runs 60 s.
 
 - M3: the test pattern drains `ui_event_queue` and shows `BTN A:n B:n`, standing in for game_task until M5.
+
+- M4: interpretations of §6.3 where the spec is silent:
+  - The ball position is its top-left corner, and the ball stays fully inside y 9..63 and left of the wall line at x=127.
+  - A hit is detected when the ball's left edge crosses the paddle face (x=4) while moving left and overlaps the paddle vertically.
+  - The hit offset is normalised by (PADDLE_H+BALL_SIZE)/2.
+  - Walls reflect the overshoot.
+  - After a miss, `game_step()` is a no-op until `game_reset()`.
+  - Seed 0 is replaced with a fixed non-zero seed (xorshift requirement).
+- M4: `game_paddle_y_max()` was added to the API, beyond the 3 §6.3 functions, for render and tests. `game_t` fields are public.
 
 ## Spec questions  (open items for the Architect)
 1. ~~**(M0) Project root location.** Architecture §3 puts `platformio.ini`, `CMakeLists.txt`, `src/`, `tools/` at the repo root, but the existing PlatformIO project lives in `esp32project/` (env `rymcu-esp32-s3-devkitc-1`, pinned `espressif32@7.0.1`). Proposal: treat `esp32project/` as the project root and keep the doc files at the repo root. The env would be renamed to `esp32s3` and the platform pin kept.~~ **Approved 2026-11-13.**

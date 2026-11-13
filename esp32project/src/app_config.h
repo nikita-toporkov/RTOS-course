@@ -71,3 +71,20 @@
 #define UI_EVENT_QUEUE_LEN  8
 #define BUTTON_TASK_PRIO    5
 #define BUTTON_TASK_STACK   2048
+
+// ---- Gameplay (Architecture.md §6.3); used by pure game.c, so plain numbers only ----
+#define FIELD_X_MIN          0
+#define FIELD_X_MAX          127      // right wall line is drawn at this x
+#define FIELD_Y_MIN          9        // below the HUD row (y 0..7) and separator (y 8)
+#define FIELD_Y_MAX          63
+#define PADDLE_X             2
+#define PADDLE_W             2
+#define PADDLE_H             14
+#define BALL_SIZE            2
+#define PADDLE_SMOOTH        0.5f     // y += k * (target - y) per tick
+#define SERVE_ANGLE_MAX_DEG  30.0f    // serve: random within ±this, toward the right wall
+#define BOUNCE_ANGLE_MAX_DEG 60.0f    // paddle hit offset -1..1 -> ±this
+#define BALL_SPEED_START     1.6f     // px per tick
+#define BALL_SPEED_GAIN      1.06f    // per successful return
+#define BALL_SPEED_MAX       4.0f     // px per tick
+#define GAME_RNG_DEFAULT_SEED 0x2545F491u  // xorshift state must be non-zero
