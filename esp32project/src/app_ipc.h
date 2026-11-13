@@ -5,6 +5,7 @@
 #include "freertos/event_groups.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
+#include "freertos/timers.h"
 
 #include "app_config.h"
 #include "gfx.h"
@@ -42,6 +43,9 @@ extern gfx_fb_t frame_buf[FRAME_BUF_COUNT];
 extern QueueHandle_t imu_mailbox;         // imu_task -> game side, depth 1, always the newest sample
 extern QueueHandle_t btn_isr_queue;       // GPIO ISR -> button_task, btn_id_t (raw, undebounced edges)
 extern QueueHandle_t ui_event_queue;      // button_task -> game side, btn_event_t (accepted presses)
+
+extern TimerHandle_t blink_timer;         // auto-reload BLINK_PERIOD_MS: toggles EV_BLINK
+extern TimerHandle_t input_lock_timer;    // one-shot INPUT_LOCK_MS: sets EV_INPUT_ENABLED
 
 // Create every RTOS object. Called once from app_main before any task starts.
 void app_ipc_init(void);

@@ -8,7 +8,7 @@ idf_component_register(
         "display_task.c"
         "mpu6050.c"
         "imu_task.c"
-        "buttons.c" "game.c"
+        "buttons.c" "game.c" "render.c" "game_task.c"
     INCLUDE_DIRS "."
     PRIV_REQUIRES esp_driver_i2c esp_driver_gpio esp_timer
 )

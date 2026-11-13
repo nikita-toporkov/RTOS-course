@@ -38,10 +38,6 @@
 // ---- Startup ----
 #define APP_READY_TIMEOUT_MS 2000   // wait for READY bits (Architecture.md §4.1)
 
-// ---- M1 bring-up: animated test pattern from app_main (removed when game_task lands in M5) ----
-#define APP_DISPLAY_TEST_PATTERN 1
-#define TEST_PATTERN_FRAMES      0      // 0 = run until reset (bring-up screen stays live for M2/M3 checks)
-#define TEST_PATTERN_PERIOD_MS   50
 
 // ---- imu_task (Architecture.md §4, §4.2) ----
 #define IMU_TASK_PRIO          6
@@ -63,8 +59,8 @@
 #define TILT_MAX_DEG     25.0f        // ±range mapped to paddle top..bottom (Architecture.md §6.3)
 
 // ---- Buttons + button_task (Architecture.md §2, §4.3) ----
-#define BTN_A_GPIO          4      // left soft key, to GND, active LOW
-#define BTN_B_GPIO          5      // right soft key, to GND, active LOW
+#define BTN_A_GPIO          5      // left soft key, to GND, active LOW (swapped vs §2: human wiring, 2026-11-13)
+#define BTN_B_GPIO          4      // right soft key, to GND, active LOW (swapped vs §2)
 #define BTN_DEBOUNCE_MS     20     // wait after the edge, then re-read the level
 #define BTN_LOCKOUT_MS      200    // min time between two accepted presses of the same button
 #define BTN_ISR_QUEUE_LEN   8
@@ -88,3 +84,15 @@
 #define BALL_SPEED_GAIN      1.06f    // per successful return
 #define BALL_SPEED_MAX       4.0f     // px per tick
 #define GAME_RNG_DEFAULT_SEED 0x2545F491u  // xorshift state must be non-zero
+
+// ---- game_task + timers (Architecture.md §4, §4.4, §5, §6.1) ----
+#define GAME_TASK_PRIO        4
+#define GAME_TASK_STACK       4096
+#define GAME_TICK_MS          20      // 50 Hz physics + render
+#define READY_MS              1500    // "3..2..1" countdown before PLAYING
+#define READY_COUNT_FROM      3
+#define NEUTRAL_SAMPLES       10      // neutral angle = mean of the last N samples in READY
+#define BLINK_PERIOD_MS       500     // blink_timer, auto-reload, toggles EV_BLINK
+#define INPUT_LOCK_MS         600     // input_lock_timer, one-shot, sets EV_INPUT_ENABLED
+#define SPLASH_BALL_VX        1.5f    // px per tick, BOOT_SPLASH animation
+#define SPLASH_BALL_VY        1.0f

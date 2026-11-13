@@ -8,6 +8,29 @@ gfx_fb_t frame_buf[FRAME_BUF_COUNT];
 QueueHandle_t imu_mailbox;
 QueueHandle_t btn_isr_queue;
 QueueHandle_t ui_event_queue;
+TimerHandle_t blink_timer;
+TimerHandle_t input_lock_timer;
+
+// Runs in the timer service task: must not block.
+static void blink_timer_cb(TimerHandle_t t)
+{
+    (void)t;
+    // RTOS[event-group]: read the current blink phase (non-blocking)
+    if (xEventGroupGetBits(sys_events) & EV_BLINK) {
+        // RTOS[event-group]: toggle off; render shows/hides "PRESS ANY BUTTON" from this bit
+        xEventGroupClearBits(sys_events, EV_BLINK);
+    } else {
+        // RTOS[event-group]: toggle on
+        xEventGroupSetBits(sys_events, EV_BLINK);
+    }
+}
+
+static void input_lock_timer_cb(TimerHandle_t t)
+{
+    (void)t;
+    // RTOS[event-group]: lock period over, GAME_OVER soft keys may now be used
+    xEventGroupSetBits(sys_events, EV_INPUT_ENABLED);
+}
 
 void app_ipc_init(void)
 {
@@ -43,4 +66,12 @@ void app_ipc_init(void)
     // RTOS[queue]: FIFO of accepted presses, so none are lost if game_task is mid-tick
     ui_event_queue = xQueueCreate(UI_EVENT_QUEUE_LEN, sizeof(btn_event_t));
     configASSERT(ui_event_queue);
+
+    // RTOS[timer]: auto-reload (pdTRUE), so it keeps toggling EV_BLINK until stopped; started by game_task
+    blink_timer = xTimerCreate("blink", pdMS_TO_TICKS(BLINK_PERIOD_MS), pdTRUE, NULL, blink_timer_cb);
+    configASSERT(blink_timer);
+    // RTOS[timer]: one-shot (pdFALSE); game_task (re)starts it on every entry to GAME_OVER
+    input_lock_timer = xTimerCreate("in_lock", pdMS_TO_TICKS(INPUT_LOCK_MS), pdFALSE, NULL,
+                                    input_lock_timer_cb);
+    configASSERT(input_lock_timer);
 }
