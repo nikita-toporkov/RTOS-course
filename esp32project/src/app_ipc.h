@@ -24,6 +24,10 @@ typedef struct {
     uint32_t t_ms;
 } imu_sample_t;
 
+typedef struct {
+    uint16_t hiscore;
+} storage_req_t;
+
 typedef enum { BTN_A = 0, BTN_B = 1 } btn_id_t;
 #define BTN_COUNT 2
 
@@ -44,7 +48,9 @@ extern QueueHandle_t imu_mailbox;         // imu_task -> game side, depth 1, alw
 extern QueueHandle_t btn_isr_queue;       // GPIO ISR -> button_task, btn_id_t (raw, undebounced edges)
 extern QueueHandle_t ui_event_queue;      // button_task -> game side, btn_event_t (accepted presses)
 
-extern TimerHandle_t blink_timer;         // auto-reload BLINK_PERIOD_MS: toggles EV_BLINK
+extern QueueHandle_t storage_queue;       // game_task -> storage_task, storage_req_t (new records only)
+
+extern TimerHandle_t blink_timer;        // auto-reload BLINK_PERIOD_MS: toggles EV_BLINK
 extern TimerHandle_t input_lock_timer;    // one-shot INPUT_LOCK_MS: sets EV_INPUT_ENABLED
 
 // Create every RTOS object. Called once from app_main before any task starts.

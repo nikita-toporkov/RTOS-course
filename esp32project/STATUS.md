@@ -7,7 +7,7 @@
 | M3 | Buttons + button_task | done | PASS | Builds with 0 warnings and boots with no stray presses. The log shows independent `press A` / `press B` events, never simultaneous; the closest accepted presses are 264 ms apart, so there are no bounce duplicates. The OLED count matched the log. |
 | M4 | game.c + native Unity tests | done | n/a | `pio test -e native`: 17/17 pass, covering wall bounces, paddle hit (score, speed, angle, no double hit), miss, speed cap, paddle clamp and smoothing, plus a 20 000-tick auto-play invariant. `game.c` is in the firmware SRCS and builds with 0 warnings; nothing calls it until M5. No hardware check, because the logic is host-tested. |
 | M5 | game_task state machine + render + timers | done | PASS | Builds with 0 warnings, 17/17 tests pass, and render.c compiles on the host (pure). A 3-minute play log shows every §6.1 transition with READY taking exactly 1500 ms, and `new=1` only on a real record. The human confirmed all screens, the blink, the input lock and the tilt feel. Button GPIOs are swapped to match the wiring (see Deviations). |
-| M6 | storage_task + NVS | todo | — | |
+| M6 | storage_task + NVS | done | PASS | Builds with 0 warnings, 17/17 tests pass. First boot gave `loaded hi=0`. After the human set a record and power-cycled the board, the log shows `rst:0x1 (POWERON)` … `storage: loaded hi=15` and the menu showed it. Writes happen only on a new record: game_task sends a `storage_req_t` only when `new_record`, and the M5 log shows `new=0` for non-records. |
 | M7 | Polish + APP_DEBUG_STATS | todo | — | |
 
 ## Deviations      (what, why, milestone)
@@ -40,6 +40,7 @@
 - M5: until M6, `EV_STORAGE_READY` is never set. game_task waits the 2 s timeout, logs `W game: storage not ready, hiscore=0` and continues with hiscore 0 (it isn't persisted).
 - M5: the blink and input-lock timer callbacks live in `app_ipc.c` next to the `xTimerCreate` calls, because every RTOS object is created in `app_ipc_init()`.
 - M5: in READY the paddle sits still at the centre while the neutral angle is captured (the mean of the last 10 samples of the 1.5 s countdown). The countdown shows 3, 2, 1 for 0.5 s each. The serve seed is `esp_timer_get_time()` when READY is entered.
+- M6: NVS init (§4.1 step 1, erase and retry only on NO_FREE_PAGES or NEW_VERSION_FOUND) is `storage_nvs_init()` in storage.c, called first in app_main. If storage_task fails to open NVS it still sets EV_STORAGE_READY with hi=0 and logs an error for each save, so the game runs without persistence.
 - M5: an IMU-ready wait that times out (neither READY nor ERROR within 2 s) is treated as an IMU error and goes to the ERROR screen.
 - M5: **pin change, requested by the human 2026-11-13** ("I wired them the other way"). `BTN_A_GPIO=5` and `BTN_B_GPIO=4`, swapped from Architecture §2 (A=4, B=5). Architecture.md is not edited; proposed under Spec questions.
 
@@ -58,3 +59,4 @@
 - 2026-11-13, M2, PASS: after switching to polling, `rate=100 Hz` and the still angle holds at 59.5° without drift. Tilting gives smooth swings of about ±50°. Human confirmed the OLED bar follows the tilt. IMU_TILT_AXIS=X and IMU_TILT_INVERT=0 are unchanged.
 - 2026-11-13, M3, PASS: rapid presses on both buttons. The OLED showed `BTN A:19 B:19` and matched the log, which has 1 line per accepted press, A and B never together, and a minimum gap of 264 ms (above the 200 ms lockout). The human confirmed the buttons are independent and accepted M3. The exact-count recount (3×A, 2×B, B held) was offered but not done.
 - 2026-11-13, M5, PASS: log `logs/m5_play.log` shows splash → menu → ready → play → game over, plus AGAIN and EXIT. READY lasts 1500 ms. Records: `score=2 hi=2 new=1`, then `score=0 hi=2 new=0`, then `score=4 hi=4 new=1`. No errors or resets in 3 minutes. The human said "everything is fine" and asked to swap A/B because of the physical wiring. The swap was reflashed but not re-checked yet.
+- 2026-11-13, M6, PASS: the human set a record, scored 0 on the next round, unplugged USB and replugged it. Their menu showed the record. The boot log after power-on shows `storage: loaded hi=15`. The idle check (10 s, `logs/m6_idle.log`) had 0 stray presses, so the extra presses in `logs/m6_boot.log` were the human using the board during the flash.

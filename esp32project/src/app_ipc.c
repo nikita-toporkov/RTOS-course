@@ -8,6 +8,7 @@ gfx_fb_t frame_buf[FRAME_BUF_COUNT];
 QueueHandle_t imu_mailbox;
 QueueHandle_t btn_isr_queue;
 QueueHandle_t ui_event_queue;
+QueueHandle_t storage_queue;
 TimerHandle_t blink_timer;
 TimerHandle_t input_lock_timer;
 
@@ -66,6 +67,10 @@ void app_ipc_init(void)
     // RTOS[queue]: FIFO of accepted presses, so none are lost if game_task is mid-tick
     ui_event_queue = xQueueCreate(UI_EVENT_QUEUE_LEN, sizeof(btn_event_t));
     configASSERT(ui_event_queue);
+
+    // RTOS[queue]: hands slow NVS writes to the low-priority storage_task so game_task never stalls on flash
+    storage_queue = xQueueCreate(STORAGE_QUEUE_LEN, sizeof(storage_req_t));
+    configASSERT(storage_queue);
 
     // RTOS[timer]: auto-reload (pdTRUE), so it keeps toggling EV_BLINK until stopped; started by game_task
     blink_timer = xTimerCreate("blink", pdMS_TO_TICKS(BLINK_PERIOD_MS), pdTRUE, NULL, blink_timer_cb);

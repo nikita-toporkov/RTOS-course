@@ -11,6 +11,7 @@
 #include "freertos/task.h"
 #include "game.h"
 #include "render.h"
+#include "storage.h"
 
 static const char *TAG = "game";
 
@@ -25,7 +26,7 @@ typedef struct {
     state_t state;
     uint32_t state_ticks;           // ticks spent in the current state
     game_t game;
-    uint16_t hiscore;               // cache; persisted by storage_task from M6
+    uint16_t hiscore;               // cache; loaded once from storage, persisted via storage_queue
     bool new_record;
     float angle;                    // newest tilt angle from imu_mailbox
     bool angle_valid;
@@ -50,7 +51,12 @@ static void enter_state(ctx_t *c, state_t next)
     case ST_GAME_OVER:
         c->new_record = c->game.score > c->hiscore;
         if (c->new_record) {
-            c->hiscore = c->game.score;   // M6: also send a storage_req_t here
+            c->hiscore = c->game.score;
+            const storage_req_t req = {.hiscore = c->hiscore};
+            // RTOS[queue]: offload the NVS write; non-blocking, a full queue only loses an older record
+            if (xQueueSend(storage_queue, &req, 0) != pdTRUE) {
+                ESP_LOGW(TAG, "storage queue full, hi=%u not saved", (unsigned)c->hiscore);
+            }
         }
         ESP_LOGI(TAG, "over score=%u hi=%u new=%d", (unsigned)c->game.score, (unsigned)c->hiscore,
                  c->new_record);
@@ -197,7 +203,7 @@ static void render_tick(const ctx_t *c)
 }
 
 // §4.1 step 5: wait for the other tasks' READY bits. Returns the first state to show.
-static state_t wait_for_peers(void)
+static state_t wait_for_peers(ctx_t *c)
 {
     const EventBits_t need = EV_DISPLAY_READY | EV_STORAGE_READY;
     // RTOS[event-group]: wait for ALL of display + storage init, bounded so a missing peer can't hang us
@@ -206,7 +212,9 @@ static state_t wait_for_peers(void)
     if (!(bits & EV_DISPLAY_READY)) {
         ESP_LOGE(TAG, "display not ready");
     }
-    if (!(bits & EV_STORAGE_READY)) {
+    if (bits & EV_STORAGE_READY) {
+        c->hiscore = storage_get_cached_hiscore();   // safe: written before the READY bit was set
+    } else {
         ESP_LOGW(TAG, "storage not ready, hiscore=0");
     }
     // RTOS[event-group]: wait for ANY of imu ready / imu error (pdFALSE = OR)
@@ -223,7 +231,7 @@ static void game_task(void *arg)
         .sx = OLED_WIDTH / 3, .sy = OLED_HEIGHT / 2,
         .svx = SPLASH_BALL_VX, .svy = SPLASH_BALL_VY,
     };
-    const state_t first = wait_for_peers();
+    const state_t first = wait_for_peers(&c);
     if (first != ST_BOOT_SPLASH) {
         enter_state(&c, first);
     }

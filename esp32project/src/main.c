@@ -9,6 +9,7 @@
 #include "esp_log.h"
 #include "game_task.h"
 #include "imu_task.h"
+#include "storage.h"
 
 static const char *TAG = "main";
 
@@ -16,6 +17,7 @@ void app_main(void)
 {
     ESP_LOGI(TAG, "TiltPong " APP_VERSION " boot");
 
+    storage_nvs_init();
     app_ipc_init();
     bsp_i2c_init();
     bsp_i2c_scan();
@@ -26,6 +28,7 @@ void app_main(void)
     display_task_start();
     imu_task_start();
     buttons_start();
+    storage_task_start();
     game_task_start();
 
     // Returning deletes the app_main task.

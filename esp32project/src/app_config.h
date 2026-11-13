@@ -96,3 +96,10 @@
 #define INPUT_LOCK_MS         600     // input_lock_timer, one-shot, sets EV_INPUT_ENABLED
 #define SPLASH_BALL_VX        1.5f    // px per tick, BOOT_SPLASH animation
 #define SPLASH_BALL_VY        1.0f
+
+// ---- storage_task + NVS (Architecture.md §4, §4.6, §5) ----
+#define STORAGE_TASK_PRIO    1
+#define STORAGE_TASK_STACK   3072
+#define STORAGE_QUEUE_LEN    2
+#define NVS_NAMESPACE        "pong"
+#define NVS_KEY_HISCORE      "hiscore"
