@@ -5,6 +5,7 @@ EventGroupHandle_t sys_events;
 QueueHandle_t frame_free_queue;
 QueueHandle_t frame_ready_queue;
 gfx_fb_t frame_buf[FRAME_BUF_COUNT];
+QueueHandle_t imu_mailbox;
 
 void app_ipc_init(void)
 {
@@ -29,4 +30,8 @@ void app_ipc_init(void)
         BaseType_t ok = xQueueSend(frame_free_queue, &i, 0);
         configASSERT(ok == pdTRUE);
     }
+
+    // RTOS[mailbox]: depth 1; writer overwrites, reader peeks, so the reader always sees the newest angle
+    imu_mailbox = xQueueCreate(1, sizeof(imu_sample_t));
+    configASSERT(imu_mailbox);
 }

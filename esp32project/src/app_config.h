@@ -4,7 +4,7 @@
 #define APP_VERSION "0.1.0"
 
 // ---- Debug switches ----
-#define APP_DEBUG_IMU   0
+#define APP_DEBUG_IMU   1   // on for M2 verification; switch off in M7
 #define APP_DEBUG_STATS 0
 
 // ---- I2C bus (Architecture.md §2) ----
@@ -40,5 +40,24 @@
 
 // ---- M1 bring-up: animated test pattern from app_main (removed when game_task lands in M5) ----
 #define APP_DISPLAY_TEST_PATTERN 1
-#define TEST_PATTERN_FRAMES      100
+#define TEST_PATTERN_FRAMES      0      // 0 = run until reset (bring-up screen stays live for M2/M3 checks)
 #define TEST_PATTERN_PERIOD_MS   50
+
+// ---- imu_task (Architecture.md §4, §4.2) ----
+#define IMU_TASK_PRIO          6
+#define IMU_TASK_STACK         3072
+#define IMU_INT_GPIO           6
+#define CONFIG_IMU_USE_INT     0      // 0 = INT not wired (current hardware): poll with vTaskDelayUntil
+#define IMU_PERIOD_MS          10     // 100 Hz (MPU sample rate; also the polling period)
+#define IMU_NOTIFY_TIMEOUT_MS  50     // no data-ready pulse for this long -> log and continue
+#define IMU_GYRO_LSB_PER_DPS   131.0f // GYRO_CONFIG FS_SEL=0 (±250 °/s)
+#define IMU_FILTER_ALPHA       0.98f  // complementary filter: weight of the integrated gyro
+#define IMU_DT_MAX_S           0.1f   // clamp dt after a stall so one sample can't jump the angle
+#define IMU_DEBUG_LOG_MS       200    // APP_DEBUG_IMU angle line: max 5 per second
+
+// Tilt axis: which accelerometer axis sees gravity when the sensor is tilted (Architecture.md §9).
+#define IMU_AXIS_X       0
+#define IMU_AXIS_Y       1
+#define IMU_TILT_AXIS    IMU_AXIS_X
+#define IMU_TILT_INVERT  0
+#define TILT_MAX_DEG     25.0f        // ±range mapped to paddle top..bottom (Architecture.md §6.3)

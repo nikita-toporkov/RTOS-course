@@ -17,6 +17,12 @@
 #define EV_BLINK          BIT4
 #define EV_INPUT_ENABLED  BIT5
 
+// ---- Message types (Architecture.md §5) ----
+typedef struct {
+    float angle_deg;
+    uint32_t t_ms;
+} imu_sample_t;
+
 extern SemaphoreHandle_t i2c_mutex;
 extern EventGroupHandle_t sys_events;
 
@@ -25,6 +31,8 @@ extern EventGroupHandle_t sys_events;
 extern QueueHandle_t frame_free_queue;    // display_task -> game side (empty buffers)
 extern QueueHandle_t frame_ready_queue;   // game side -> display_task (rendered buffers)
 extern gfx_fb_t frame_buf[FRAME_BUF_COUNT];
+
+extern QueueHandle_t imu_mailbox;         // imu_task -> game side, depth 1, always the newest sample
 
 // Create every RTOS object. Called once from app_main before any task starts.
 void app_ipc_init(void);

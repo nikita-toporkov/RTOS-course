@@ -1,11 +1,15 @@
 // app_main: create RTOS objects, init the bus, create tasks (Architecture.md §4.1).
+#include <math.h>
 #include <stdio.h>
 
 #include "app_config.h"
 #include "app_ipc.h"
 #include "bsp_i2c.h"
 #include "display_task.h"
+#include "driver/gpio.h"
+#include "esp_err.h"
 #include "esp_log.h"
+#include "imu_task.h"
 #include "freertos/task.h"
 #include "gfx.h"
 
@@ -33,6 +37,17 @@ static void draw_test_frame(gfx_fb_t *fb, unsigned frame)
     // Moving bar: shows that both pool buffers keep cycling.
     int x = 2 + (int)(frame % (OLED_WIDTH - 8));
     gfx_fill_rect(fb, x, 54, 4, 6, true);
+
+    // M2: live tilt angle + a bar on the right edge that follows it (±TILT_MAX_DEG -> top..bottom).
+    imu_sample_t s;
+    // RTOS[mailbox]: peek, not receive, so the newest sample stays for other readers
+    if (xQueuePeek(imu_mailbox, &s, 0) == pdTRUE) {
+        snprintf(line, sizeof(line), "angle %+.1f", s.angle_deg);
+        gfx_text(fb, 64, 42, line, 1);
+        float n = fmaxf(-1.0f, fminf(1.0f, s.angle_deg / TILT_MAX_DEG));
+        int y = (int)((n + 1.0f) * 0.5f * (OLED_HEIGHT - 2 - 14)) + 1;
+        gfx_fill_rect(fb, OLED_WIDTH - 5, y, 3, 14, true);
+    }
 }
 
 static void run_test_pattern(void)
@@ -47,7 +62,11 @@ static void run_test_pattern(void)
 
     unsigned dropped = 0;
     TickType_t wake = xTaskGetTickCount();
+#if TEST_PATTERN_FRAMES == 0
+    for (unsigned f = 0;; f++) {   // run until reset
+#else
     for (unsigned f = 0; f < TEST_PATTERN_FRAMES; f++) {
+#endif
         uint8_t idx;
         // RTOS[buffer-pool]: grab a free buffer without waiting; none free -> drop this frame
         if (xQueueReceive(frame_free_queue, &idx, 0) == pdTRUE) {
@@ -72,7 +91,11 @@ void app_main(void)
     bsp_i2c_init();
     bsp_i2c_scan();
 
+    // One shared GPIO ISR service for the IMU INT pin (M2) and the buttons (M3).
+    ESP_ERROR_CHECK(gpio_install_isr_service(0));
+
     display_task_start();
+    imu_task_start();
 
 #if APP_DISPLAY_TEST_PATTERN
     run_test_pattern();
