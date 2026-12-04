@@ -33,6 +33,36 @@ static void input_lock_timer_cb(TimerHandle_t t)
     xEventGroupSetBits(sys_events, EV_INPUT_ENABLED);
 }
 
+#if APP_DEBUG_STATS
+#include "esp_log.h"
+#include "freertos/task.h"
+
+static const char *STATS_TAG = "stats";
+static TimerHandle_t stats_timer;
+static TaskStatus_t s_tasks[STATS_MAX_TASKS];   // static: no malloc after init (AGENTS.md §7)
+
+// Runs in the timer service task: snapshot + log only, never blocks on an RTOS object.
+static void stats_timer_cb(TimerHandle_t t)
+{
+    (void)t;
+    // RTOS[task]: snapshot every task's state; requires CONFIG_FREERTOS_USE_TRACE_FACILITY
+    UBaseType_t n = uxTaskGetSystemState(s_tasks, STATS_MAX_TASKS, NULL);
+    for (UBaseType_t i = 0; i < n; i++) {
+        // ESP-IDF counts stack in bytes, so the high-water mark is bytes never used.
+        ESP_LOGI(STATS_TAG, "%s hwm=%u", s_tasks[i].pcTaskName, (unsigned)s_tasks[i].usStackHighWaterMark);
+    }
+}
+
+static void stats_start(void)
+{
+    // RTOS[timer]: auto-reload debug timer; logs stack high-water marks every STATS_PERIOD_MS
+    stats_timer = xTimerCreate("stats", pdMS_TO_TICKS(STATS_PERIOD_MS), pdTRUE, NULL, stats_timer_cb);
+    configASSERT(stats_timer);
+    // RTOS[timer]: start now; the first report arrives after one period, once all tasks run
+    xTimerStart(stats_timer, 0);
+}
+#endif
+
 void app_ipc_init(void)
 {
     // RTOS[mutex]: guards multi-transaction sequences on the shared I2C bus; mutex (not binary sem) for priority inheritance
@@ -79,4 +109,8 @@ void app_ipc_init(void)
     input_lock_timer = xTimerCreate("in_lock", pdMS_TO_TICKS(INPUT_LOCK_MS), pdFALSE, NULL,
                                     input_lock_timer_cb);
     configASSERT(input_lock_timer);
+
+#if APP_DEBUG_STATS
+    stats_start();
+#endif
 }

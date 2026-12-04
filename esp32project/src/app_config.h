@@ -4,8 +4,8 @@
 #define APP_VERSION "0.1.0"
 
 // ---- Debug switches ----
-#define APP_DEBUG_IMU   1   // on for M2 verification; switch off in M7
-#define APP_DEBUG_STATS 0
+#define APP_DEBUG_IMU   0   // 1 = log angle (max 5/s) + IMU rate (1/s); was on for M2 bring-up
+#define APP_DEBUG_STATS 1   // 1 = every STATS_PERIOD_MS log each task's stack high-water mark
 
 // ---- I2C bus (Architecture.md §2) ----
 #define I2C_PORT          0     // I2C_NUM_0
@@ -103,3 +103,7 @@
 #define STORAGE_QUEUE_LEN    2
 #define NVS_NAMESPACE        "pong"
 #define NVS_KEY_HISCORE      "hiscore"
+
+// ---- APP_DEBUG_STATS (Architecture.md §5 debug aid) ----
+#define STATS_PERIOD_MS  5000   // stats_timer, auto-reload
+#define STATS_MAX_TASKS  20     // static snapshot array size (no malloc); IDF runs ~10 tasks here
